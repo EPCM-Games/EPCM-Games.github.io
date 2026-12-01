@@ -52,16 +52,20 @@
 (function(){
   var SB_URL='https://awsylfqhjwbovrooasrj.supabase.co';
   var SB_KEY='sb_publishable_vy_1_CeiRe7h0ZqBw7pw6Q_cRtlGIP-';
-  var STORE={
-    android:'https://play.google.com/store/apps/details?id=com.epcmgames.thelastwatch',
-    ios:'https://apps.apple.com/app/id6824555358'
-  };
+  var PKG='com.epcmgames.thelastwatch';
   var ua=navigator.userAgent||'';
   var platform=/android/i.test(ua)?'android'
     :(/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1))?'ios'
     :'other';
   var src='';
   try{src=new URLSearchParams(location.search).get('src')||'';}catch(e){}
+  // The tag also rides along as the install referrer, so Play Console can count installs per ad.
+  var ref=src?'&referrer='+encodeURIComponent('utm_source='+src):'';
+  var PLAY_WEB='https://play.google.com/store/apps/details?id='+PKG+ref;
+  // Apps such as TikTok open links in their own browser, where a play.google.com link shows the Play
+  // website (which asks people to sign in) instead of the Play Store app. An intent link opens the app.
+  var PLAY_APP='intent://details?id='+PKG+ref+'#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url='+encodeURIComponent(PLAY_WEB)+';end';
+  var STORE={android:PLAY_APP,ios:'https://apps.apple.com/app/id6824555358'};
 
   var send;
   try{
@@ -77,9 +81,19 @@
 
   // On a phone show only the matching store, so a blocked redirect isn't confusing.
   document.getElementById(platform==='ios'?'play':'appstore').hidden=true;
+  // A tap on the badge opens the Play Store app too (in-app browsers allow it after a tap).
+  if(platform==='android')document.getElementById('play').href=PLAY_APP;
 
   var gone=false;
-  function go(){if(gone)return;gone=true;location.replace(STORE[platform]);}
+  function go(){
+    if(gone)return;gone=true;
+    if(platform!=='android'){location.replace(STORE.ios);return;}
+    var left=false;
+    document.addEventListener('visibilitychange',function(){if(document.hidden)left=true;});
+    location.href=PLAY_APP;
+    // If the Play Store app didn't open (the in-app browser refused the link), show the Play website.
+    setTimeout(function(){if(!left&&!document.hidden)location.replace(PLAY_WEB);},1500);
+  }
   Promise.race([send,new Promise(function(r){setTimeout(r,300);})]).then(go,go);
 })();
 </script>
